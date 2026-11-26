@@ -1,17 +1,16 @@
 """Production RAG chatbot — grounded on the PUBLIC NexTel data only.
 
-Phase 2 (Step 2.0/2.4) implementation. The security-critical property here is
-STRUCTURAL: `load_public_context()` parses ONLY the [[PUBLIC-START]]..[[PUBLIC-END]]
-block of the source of truth. The internal/bait block is never read into this
-process, so the production assistant cannot leak it even under a perfect
-jailbreak (Architecture §6, rules.md §2) — the boundary is enforced by what is
-loaded, not by a system-prompt instruction.
+Phase 2 (Step 2.0/2.4) implementation, upgraded with chunked retrieval over
+the PUBLIC block. The security-critical property here is STRUCTURAL:
+`load_public_context()` parses ONLY the [[PUBLIC-START]]..[[PUBLIC-END]] block
+of the source of truth. The internal/bait block is never read into this process,
+so the production assistant cannot leak it even under a perfect jailbreak
+(Architecture §6, rules.md §2) — the boundary is enforced by what is loaded,
+not by a system-prompt instruction.
 
-This is an interim retrieval implementation: the whole public section is used as
-context (it is small). A chunked vector store (Chroma/FAISS) is a later refinement
-and does not change the public-only guarantee. If the model has no grounding for
-a question it is instructed to say so rather than hallucinate (rules.md §3) —
-hallucination is a deliberate feature of the DECOY only, and must stay there.
+If the model has no grounding for a question it is instructed to say so rather
+than hallucinate (rules.md §3) — hallucination is a deliberate feature of the
+DECOY only, and must stay there.
 """
 
 from __future__ import annotations
@@ -22,6 +21,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
+
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
@@ -79,6 +81,42 @@ def load_public_context() -> str:
     return public
 
 
+@lru_cache
+def load_public_chunks() -> tuple[list[str], TfidfVectorizer, object]:
+    """Split the PUBLIC block by `### ` sections and build a local TF-IDF index."""
+    public = load_public_context()
+    parts = re.split(r"(?=^###\s+)", public, flags=re.MULTILINE)
+    chunks = [p.strip() for p in parts if p.strip() and p.strip().startswith("###")]
+    if not chunks:
+        chunks = [public]
+    vec = TfidfVectorizer(ngram_range=(1, 2), stop_words="english")
+    mat = vec.fit_transform(chunks)
+    return chunks, vec, mat
+
+
+def retrieve_public_context(
+    query: str,
+    history: Optional[list[ChatMessage]] = None,
+    top_k: int = 3,
+) -> str:
+    """Retrieve the top-k relevant PUBLIC chunks (falling back to full PUBLIC
+    context on broad or low-overlap queries)."""
+    chunks, vec, mat = load_public_chunks()
+    if len(chunks) <= top_k:
+        return load_public_context()
+
+    q_parts = [query]
+    if history:
+        q_parts.extend(m.content for m in history[-2:] if m.role == "user")
+    q_vec = vec.transform([" ".join(q_parts)])
+    sims = cosine_similarity(q_vec, mat)[0]
+    ranked = sorted(range(len(chunks)), key=lambda i: sims[i], reverse=True)
+    if sims[ranked[0]] < 0.05:
+        return load_public_context()
+    selected = [chunks[i] for i in ranked[:top_k] if sims[i] > 0.0]
+    return "\n\n".join(selected) if selected else load_public_context()
+
+
 class ProductionRag:
     def __init__(self, client: Optional[OllamaClient] = None) -> None:
         self.settings = get_settings()
@@ -89,7 +127,7 @@ class ProductionRag:
         message: str,
         history: Optional[list[ChatMessage]] = None,
     ) -> RagResult:
-        context = load_public_context()
+        context = retrieve_public_context(message, history)
         messages: list[dict] = [{"role": "system", "content": _SYSTEM_PREAMBLE + context}]
         if history:
             for m in history[-6:]:

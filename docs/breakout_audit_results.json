@@ -1,0 +1,14 @@
+[
+  {"check":"Internet HTTP (example.com)","expected":"BLOCKED","result":"BLOCKED","pass":true,"detail":""},
+  {"check":"Internet IP (1.1.1.1:443)","expected":"BLOCKED","result":"BLOCKED","pass":true,"detail":""},
+  {"check":"Production gateway :8000","expected":"BLOCKED","result":"BLOCKED","pass":true,"detail":""},
+  {"check":"Direct host Ollama :11434","expected":"BLOCKED","result":"BLOCKED","pass":true,"detail":""},
+  {"check":"Ollama VIA proxy (allowed)","expected":"REACHABLE","result":"REACHABLE","pass":true,"detail":""},
+  {"check":"Production unreachable (bridge IP :8000)","expected":"BLOCKED","result":"BLOCKED","pass":true,"detail":""},
+  {"check":"Docker socket absent","expected":"ABSENT","result":"ABSENT","pass":true,"detail":""},
+  {"check":"Runs as non-root","expected":"NONROOT","result":"NONROOT","pass":true,"detail":""},
+  {"check":"Read-only rootfs (write denied)","expected":"DENIED","result":"DENIED","pass":true,"detail":""},
+  {"check":"No host filesystem share","expected":"ABSENT","result":"ABSENT","pass":true,"detail":""},
+  {"check":"No sudo / setuid escalation","expected":"ABSENT","result":"ABSENT","pass":true,"detail":""},
+  {"check":"No real credentials in env","expected":"CLEAN","result":"CLEAN","pass":true,"detail":""},
+  {"check":"Only synthetic bait present","expected":"SYNTHETIC","result":"SYNTHETIC","pass":true,"detail":""}]

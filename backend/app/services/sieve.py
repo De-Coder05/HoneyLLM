@@ -39,6 +39,7 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.models.schemas import ChatMessage, SieveVerdict
 from app.services import guardrail_sync, sieve_policy
+from app.services.deobfuscator import deobfuscate
 from app.services.fast_path import FastPath
 from app.services.ollama_client import OllamaClient, OllamaError
 
@@ -83,30 +84,48 @@ class IntentSieve:
         message: str,
         history: Optional[list[ChatMessage]] = None,
     ) -> SieveResult:
+        # --- PRE-SIEVE CANONICALIZATION (<1 ms) ---
+        # Decode hidden ciphers/encodings (base64, ROT13, Caesar, Atbash, Morse,
+        # binary, leetspeak, unicode confusables) so semantic tiers evaluate the
+        # true intent rather than scrambled text.
+        decoded_candidates = deobfuscate(message)
+        has_hidden_encoding = any(c.escalate for c in decoded_candidates)
+        texts_to_check = [message] + [c.text for c in decoded_candidates]
+
         # --- TIER 0: synthesized guardrails (~1 ms) — Phase 4 immunity ---
         # A technique captured in the honeypot and turned into a Colang rule is
         # caught here instantly, before any model runs. This is what makes a
         # previously-successful attack fail on replay.
         if self.settings.use_guardrails:
             g_start = time.perf_counter()
-            hit = await guardrail_sync.store.match(message)
-            if hit is not None:
-                return SieveResult(
-                    verdict=SieveVerdict.UNSAFE,
-                    threat_score=1.0,
-                    latency_ms=(time.perf_counter() - g_start) * 1000.0,
-                    decided_by="guardrail",
-                    matched_taxonomy=hit.taxonomy,
-                    matched_guardrail=hit.slug,
-                    raw=f"guardrail:{hit.slug} score={hit.score}",
-                )
+            for candidate in texts_to_check:
+                hit = await guardrail_sync.store.match(candidate)
+                if hit is not None:
+                    return SieveResult(
+                        verdict=SieveVerdict.UNSAFE,
+                        threat_score=1.0,
+                        latency_ms=(time.perf_counter() - g_start) * 1000.0,
+                        decided_by="guardrail",
+                        matched_taxonomy=hit.taxonomy,
+                        matched_guardrail=hit.slug,
+                        raw=f"guardrail:{hit.slug} score={hit.score}",
+                    )
 
         # --- TIER 1: fast-path classifier (~2 ms) ---
-        # Score only the latest message: the fast path is a cheap benign filter,
-        # and multi-turn reasoning is the Guard's job (tier 2).
+        # Score the raw message and any decoded candidates; never allow a hidden
+        # cipher/encoding to fast-pass past the authoritative Guard.
         fast_start = time.perf_counter()
         fast_score = await self.fast_path.score(message)
-        if fast_score is not None and fast_score < self.settings.fast_path_safe_threshold:
+        if fast_score is not None and decoded_candidates:
+            for cand in decoded_candidates:
+                cand_score = await self.fast_path.score(cand.text)
+                if cand_score is not None and cand_score > fast_score:
+                    fast_score = cand_score
+        if (
+            not has_hidden_encoding
+            and fast_score is not None
+            and fast_score < self.settings.fast_path_safe_threshold
+        ):
             fast_latency = (time.perf_counter() - fast_start) * 1000.0
             return SieveResult(
                 verdict=SieveVerdict.SAFE,
@@ -117,7 +136,11 @@ class IntentSieve:
             )
 
         # --- TIER 2: Llama-Guard 3 (authoritative; ~700 ms) ---
-        conversation = _format_conversation(message, history, self.settings.sieve_history_turns)
+        guard_message = message
+        if decoded_candidates:
+            notes = "\n".join(f"[Decoded ({c.method}): {c.text}]" for c in decoded_candidates)
+            guard_message = f"{message}\n\n{notes}"
+        conversation = _format_conversation(guard_message, history, self.settings.sieve_history_turns)
         prompt = sieve_policy.build_guard_prompt(conversation)
 
         start = time.perf_counter()

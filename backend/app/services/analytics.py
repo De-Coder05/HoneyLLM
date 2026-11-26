@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from app.core import forensics
 from app.core.config import get_settings
 
 # Phase-1 taxonomy id -> fixed categorical colour (design.md §2 / threat_taxonomy.md).
@@ -36,7 +37,7 @@ _OTHER_COLOR = "#898781"
 
 
 def _log_path() -> Path:
-    return Path(get_settings().forensic_log_path)
+    return forensics.resolve_log_path()
 
 
 def load_events(log_path: Optional[Path] = None) -> list[dict]:

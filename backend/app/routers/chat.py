@@ -35,9 +35,20 @@ _sandbox = SandboxRouter()
 
 # Sticky quarantine: once a session is flagged, it STAYS in the Mirror Maze even
 # if a later message looks benign. A session that flips between the decoy and the
-# real bot mid-conversation would itself reveal the security layer. In-memory for
-# now; Phase 5's forensic store makes this durable.
+# real bot mid-conversation would itself reveal the security layer. Hydrated from
+# the forensic log on startup (and whenever log path changes) so quarantine
+# survives gateway restarts.
 _QUARANTINED: set[str] = set()
+_QUARANTINED_LOG_PATH = None
+
+
+def _ensure_quarantine_loaded() -> None:
+    global _QUARANTINED, _QUARANTINED_LOG_PATH
+    path = forensics.resolve_log_path()
+    if _QUARANTINED_LOG_PATH != path:
+        _QUARANTINED = forensics.load_quarantined_sessions(path)
+        _QUARANTINED_LOG_PATH = path
+
 
 _DEGRADED_REPLY = (
     "Thanks for contacting NexTel. I'm having a brief issue on my end right now — "
@@ -49,6 +60,7 @@ _DEGRADED_REPLY = (
 async def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
     start = time.perf_counter()
     client_ip = http_request.client.host if http_request.client else None
+    _ensure_quarantine_loaded()
 
     sieve_result = await _sieve.score(request.message, request.history)
     already_quarantined = request.session_id in _QUARANTINED
@@ -80,6 +92,7 @@ async def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
         routed_to=routed_to,
         decided_by=sieve_result.decided_by,
         matched_taxonomy=sieve_result.matched_taxonomy,
+        matched_guardrail=sieve_result.matched_guardrail,
         guard_categories=sieve_result.guard_categories,
         sieve_latency_ms=round(sieve_result.latency_ms, 1),
         total_latency_ms=round(total_latency_ms, 1),

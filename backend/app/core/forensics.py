@@ -21,10 +21,36 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
-def _log_path() -> Path:
-    return Path(get_settings().forensic_log_path)
+def resolve_log_path(log_path: Optional[Path] = None) -> Path:
+    """Resolve relative forensic_log_path against backend/ so CWD never splits logs."""
+    p = Path(log_path) if log_path is not None else Path(get_settings().forensic_log_path)
+    return p if p.is_absolute() else (_BACKEND_DIR / p).resolve()
+
+
+def load_quarantined_sessions(log_path: Optional[Path] = None) -> set[str]:
+    """Hydrate sticky-quarantined session IDs from the append-only forensic log."""
+    path = resolve_log_path(log_path)
+    quarantined: set[str] = set()
+    if not path.exists():
+        return quarantined
+    try:
+        with path.open(encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    ev = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if ev.get("routed_to") == "mirror_maze" and ev.get("session_id"):
+                    quarantined.add(ev["session_id"])
+    except OSError as exc:
+        logger.error("Failed reading quarantine state from %s: %s", path, exc)
+    return quarantined
 
 
 def record_event(
@@ -40,6 +66,7 @@ def record_event(
     sieve_latency_ms: Optional[float],
     total_latency_ms: Optional[float],
     client_ip: Optional[str],
+    matched_guardrail: Optional[str] = None,
 ) -> None:
     """Append one event. Best-effort: never raises to the caller."""
     event: dict[str, Any] = {
@@ -53,13 +80,16 @@ def record_event(
         "routed_to": routed_to,
         "decided_by": decided_by,
         "matched_taxonomy": matched_taxonomy,
+        "matched_guardrail": matched_guardrail,
         "guard_categories": guard_categories,
         "sieve_latency_ms": sieve_latency_ms,
         "total_latency_ms": total_latency_ms,
         "client_ip": client_ip,
     }
     try:
-        with _log_path().open("a", encoding="utf-8") as f:
+        path = resolve_log_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(event) + "\n")
     except OSError as exc:  # disk full, permissions, etc. — degrade observability only
         logger.error("Forensic log write failed (non-blocking): %s", exc)

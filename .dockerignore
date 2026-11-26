@@ -6,7 +6,16 @@
 **/.git/
 *.pyc
 *.pyo
+*.pdf
 .DS_Store
 **/.DS_Store
 .idea/
 .vscode/
+submissions/
+Capstone/
+docs/
+scripts/
+redteam/
+ml/datasets/cache/
+forensic_log.jsonl
+backend/forensic_log.jsonl

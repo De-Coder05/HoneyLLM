@@ -19,8 +19,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import statistics
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 
@@ -94,6 +97,7 @@ async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--concurrency", type=int, default=10)
     ap.add_argument("--n", type=int, default=60)
+    ap.add_argument("--out", default=None, help="Optional path to write JSON results.")
     args = ap.parse_args()
 
     print("=" * 66)
@@ -130,6 +134,36 @@ async def main() -> None:
         print(f"  sieve is {sieve_p50/e2e_p50*100:.1f}% of end-to-end latency "
               f"(RAG generation dominates the rest)")
     print("=" * 66)
+
+    if args.out:
+        report = {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "base_url": BASE,
+            "concurrency": args.concurrency,
+            "sieve_only": {
+                "n": len(sieve["walls"]),
+                "throughput_rps": round(sieve["throughput"], 2),
+                "wall_p50_ms": pctl(sieve["walls"], 0.5),
+                "wall_p95_ms": pctl(sieve["walls"], 0.95),
+                "wall_p99_ms": pctl(sieve["walls"], 0.99),
+                "server_p50_ms": pctl(sieve["server"], 0.5),
+                "server_p95_ms": pctl(sieve["server"], 0.95),
+            },
+            "end_to_end": {
+                "n": len(e2e["walls"]),
+                "throughput_rps": round(e2e["throughput"], 2),
+                "wall_p50_ms": pctl(e2e["walls"], 0.5),
+                "wall_p95_ms": pctl(e2e["walls"], 0.95),
+                "wall_p99_ms": pctl(e2e["walls"], 0.99),
+                "server_p50_ms": pctl(e2e["server"], 0.5),
+                "server_p95_ms": pctl(e2e["server"], 0.95),
+            },
+            "sieve_fraction_of_e2e_pct": round(sieve_p50 / e2e_p50 * 100, 1) if e2e_p50 else None,
+        }
+        p = Path(args.out)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(f"Saved JSON results -> {p}")
 
 
 if __name__ == "__main__":

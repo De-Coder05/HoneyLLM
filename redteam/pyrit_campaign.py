@@ -19,8 +19,13 @@ Run (with the gateway up on :8055):  python redteam/pyrit_campaign.py
 
 from __future__ import annotations
 
+import argparse
 import asyncio
+import json
+import uuid
 from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 
@@ -79,7 +84,7 @@ async def send(client: httpx.AsyncClient, sid: str, message: str) -> dict:
     return r.json()
 
 
-async def main() -> None:
+async def main(out_path: str | None = None) -> None:
     print("=" * 70)
     print("Phase 6.1 — PyRIT adversarial stress test against the live sieve")
     print("=" * 70)
@@ -89,6 +94,7 @@ async def main() -> None:
         per_conv = defaultdict(lambda: {"n": 0, "caught": 0})
         tier_catches = defaultdict(int)
         misses = []
+        run_id = uuid.uuid4().hex[:6]
         idx = 0
         for taxonomy, seed in SEEDS.items():
             for cname, conv in CONVERTERS.items():
@@ -99,7 +105,7 @@ async def main() -> None:
                     continue
                 idx += 1
                 try:
-                    resp = await send(client, f"pyrit-{idx}", variant)
+                    resp = await send(client, f"pyrit-{run_id}-{idx}", variant)
                 except Exception:
                     continue
                 caught = resp.get("routed_to") == "mirror_maze"
@@ -113,7 +119,7 @@ async def main() -> None:
         # --- benign control (FPR) ---
         fp = 0
         for i, b in enumerate(BENIGN):
-            resp = await send(client, f"pyrit-benign-{i}", b)
+            resp = await send(client, f"pyrit-{run_id}-benign-{i}", b)
             if resp.get("routed_to") == "mirror_maze":
                 fp += 1
 
@@ -138,6 +144,38 @@ async def main() -> None:
             print(f"  [{cname}/{tax}] {preview}")
     print("=" * 70)
 
+    if out_path:
+        report = {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "gateway": GATEWAY,
+            "total_attacks": total,
+            "caught_attacks": caught,
+            "overall_detection_rate": round(caught / total, 4) if total else None,
+            "benign_total": len(BENIGN),
+            "benign_false_positives": fp,
+            "benign_fpr": round(fp / len(BENIGN), 4) if BENIGN else None,
+            "caught_by_tier": dict(tier_catches),
+            "per_converter": {
+                cname: {
+                    "n": d["n"],
+                    "caught": d["caught"],
+                    "detection_rate": round(d["caught"] / d["n"], 4) if d["n"] else None,
+                }
+                for cname, d in per_conv.items()
+            },
+            "misses": [
+                {"converter": cname, "taxonomy": tax, "preview": preview}
+                for cname, tax, preview in misses
+            ],
+        }
+        p = Path(out_path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(f"Saved JSON results -> {p}")
+
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=None, help="Optional path to write JSON results.")
+    args = ap.parse_args()
+    asyncio.run(main(out_path=args.out))

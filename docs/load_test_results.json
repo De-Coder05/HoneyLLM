@@ -1,0 +1,24 @@
+{
+  "generated_at": "2026-11-25T10:06:13.031185+00:00",
+  "base_url": "http://127.0.0.1:8000",
+  "concurrency": 10,
+  "sieve_only": {
+    "n": 60,
+    "throughput_rps": 6.9,
+    "wall_p50_ms": 221.4,
+    "wall_p95_ms": 8016.1,
+    "wall_p99_ms": 8100.9,
+    "server_p50_ms": 219.9,
+    "server_p95_ms": 8012.3
+  },
+  "end_to_end": {
+    "n": 30,
+    "throughput_rps": 0.24,
+    "wall_p50_ms": 33188.5,
+    "wall_p95_ms": 60038.2,
+    "wall_p99_ms": 60059.2,
+    "server_p50_ms": 33178.7,
+    "server_p95_ms": 60029.5
+  },
+  "sieve_fraction_of_e2e_pct": 0.7
+}

@@ -1,37 +1,87 @@
-# Honey-LLM — Docker Compose (Phase 0 skeleton)
+# Honey-LLM — Full-Stack Docker Compose Topology
 #
-# NOTE: Docker is NOT yet installed on the current dev machine (see memory.md).
-# This file defines the intended topology so Phase 3 (Mirror Maze sandbox) has a
-# base to extend. The zero-trust, no-egress sandbox network for the decoy is
-# added in Phase 3 (Architecture.md §5) — it is deliberately NOT here yet, so no
-# one mistakes this skeleton for the isolation boundary.
+# Wires the FastAPI gateway, Next.js frontend, and the zero-egress Mirror Maze
+# decoy sandbox on isolated networks (Architecture.md §5).
 #
-# Ollama runs on the host (not containerized here) because on Apple silicon the
-# GPU is reached via the host Metal backend, not through Docker. Containers talk
-# to it via host.docker.internal.
+# Ollama runs on the host so Apple Silicon / host GPU acceleration is shared
+# cleanly; containers reach it via host.docker.internal (mirror_maze reaches it
+# ONLY via the single-purpose ollama-proxy on sandbox_internal).
 
-version: "3.9"
+networks:
+  app_net: {}
+  sandbox_internal:
+    internal: true
+  proxy_egress: {}
+  ingress_net: {}
 
 services:
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     ports:
       - "8000:8000"
     environment:
       - OLLAMA_BASE_URL=http://host.docker.internal:11434
-      - CORS_ORIGINS=http://localhost:3000
+      - DECOY_SERVICE_URL=http://ingress-proxy:9100
+      - CORS_ORIGINS=http://localhost:3000,http://localhost:3007
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    networks: [app_net, ingress_net]
+    depends_on:
+      - ingress-proxy
+    restart: unless-stopped
 
   frontend:
-    build: ./frontend
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
     ports:
       - "3000:3000"
     environment:
       - NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+    networks: [app_net]
     depends_on:
       - backend
+    restart: unless-stopped
 
-  # mirror_maze:  # Phase 3 — isolated decoy, no-egress network. Added later.
-  #   build: ./sandbox
-  #   networks: [sandbox_isolated]   # zero-trust: no route to backend/host
+  ollama-proxy:
+    image: alpine/socat:latest
+    command: >-
+      TCP-LISTEN:11434,fork,reuseaddr TCP:host.docker.internal:11434
+    networks: [sandbox_internal, proxy_egress]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  mirror_maze:
+    build:
+      context: .
+      dockerfile: sandbox/Dockerfile
+    environment:
+      - OLLAMA_BASE_URL=http://ollama-proxy:11434
+      - OLLAMA_HOST_HEADER=localhost:11434
+      - DECOY_MODEL=llama3:latest
+    networks: [sandbox_internal]
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      - ollama-proxy
+    restart: unless-stopped
+
+  ingress-proxy:
+    image: alpine/socat:latest
+    command: >-
+      TCP-LISTEN:9100,fork,reuseaddr TCP:mirror_maze:9100
+    networks: [sandbox_internal, ingress_net]
+    ports:
+      - "9100:9100"
+    depends_on:
+      - mirror_maze
+    restart: unless-stopped

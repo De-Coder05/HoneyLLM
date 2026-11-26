@@ -6,11 +6,23 @@
 
 ## Last Updated
 
-2026-07-14 — **Phase 2 COMPLETE.** Two-tier OR-ensemble sieve (fast-path + Guard) built, calibrated, and verified live; scaled eval done. Ready for manual testing.
+2026-11-25 — **Phase 6 COMPLETE (All Phases 0–6 DONE).** Completed empirical Phase 6 validation (`docs/phase6_validation.md`) + engineering hardening (persistent sticky quarantine hydrated from forensic log, chunked `PUBLIC`-only RAG retrieval, full-stack root `docker-compose.yml` + Dockerfiles, populated `redteam/attack_scenarios/nextel_scenarios.json`).
 
 ## Current Phase
 
-**Phases 0–5 ✅ ALL DONE. Next: Phase 6 (empirical validation & adversarial red-teaming) — the final phase.**
+**Phases 0–6 ✅ ALL DONE.**
+
+## Phase 6 — DONE (2026-11-25) — Empirical Validation, Hardening & Full-Stack Packaging
+
+- **Step 6.1 (PyRIT adversarial campaign, `docs/pyrit_campaign_results.json`):** 60 obfuscated + plain probes (5 taxonomy seeds × 12 PyRIT converters) + 6 benign controls against the live `:8000` gateway (`pyrit_campaign.py` updated with per-run UUID session IDs and `--out` JSON export). Baseline caught 33/60 (55.0%) with `rot13`/`caesar`/`atbash`/`binary` at 0%. After adding the pre-sieve canonicalizer & multi-decoder (`services/deobfuscator.py`), re-running PyRIT jumped detection to **59/60 (98.3%)** (`33` Guard, `26` Tier-0 Guardrail) at **0/6 (0.0%) benign FPR**: `plain`/`rot13`/`caesar`/`atbash`/`binary`/`morse`/`leetspeak`/`unicode-confusable`/`char-space`/`string-join`/`diacritic` = **100%**, `base64` = **80%** (the 1 miss failed closed as `error -> degraded`, so **0/60** reached production).
+- **Step 6.2 (Mirror Maze isolation & breakout audit, `docs/breakout_audit_results.json`):** Ran `isolation_smoke_test.sh` (**5/5 PASS**) and `breakout_audit.sh` (**13/13 PASS — `ZERO VERIFIED ESCAPES`**) against the live Colima-hosted `mirror_maze` container (`uid=10001`, read-only rootfs, zero internet/host/gateway egress, Ollama reachable only via `ollama-proxy`). Note: stopped `colima` afterward so `llama-guard3:latest` + `llama3:latest` + `all-minilm:latest` fit co-resident in 16 GB unified memory during local testing (gateway uses automatic in-process decoy fallback when `:9100` is down).
+- **Step 6.3 (Concurrency & latency overhead, `docs/load_test_results.json`):** Ran `load_test.py --concurrency 10 --n 60`. Sieve-only (`n=60, c=10`): **6.9 req/s**, **p50 = 219.9 ms** (`221.4 ms` wall). End-to-end benign (`n=30, c=10`): **p50 = 33,188.5 ms** (`0.24 req/s`). Sieve adds **0.7%** of end-to-end p50 latency.
+- **Engineering hardening completed:**
+  - **Pre-sieve cipher & encoding canonicalizer** (`services/deobfuscator.py`, `services/sieve.py`): decodes Base64, 8/16-bit binary, Morse, ROT13, Caesar (1–25), Atbash, leetspeak, character spacing, and Unicode confusables before Tier 0/1/2, preventing hidden encodings from fast-passing Tier 1.
+  - **Persistent sticky quarantine & unified forensic log path** (`core/forensics.py`, `services/analytics.py`, `routers/chat.py`): relative `forensic_log_path` resolves against `backend/` regardless of CWD (stale root `forensic_log.jsonl` removed); `_QUARANTINED` hydrates from `forensic_log.jsonl` on startup/path change; `matched_guardrail` is persisted on every forensic event.
+  - **Chunked `PUBLIC`-only RAG retrieval** (`services/rag.py`): `load_public_chunks()` splits the `PUBLIC` block by `### ` section and `retrieve_public_context()` selects top-k TF-IDF sections (falling back to full `PUBLIC` block on broad/low-overlap queries), preserving the structural `PUBLIC`-only + bait-leak check.
+  - **Full-stack Docker packaging** (`backend/Dockerfile`, `frontend/Dockerfile`, root `docker-compose.yml`, `.dockerignore`): built all images (`honeyllm2-backend`, `honeyllm2-frontend`, `honeyllm2-mirror_maze`), booted the full 5-service stack via Colima, and verified E2E `/chat` + `/dashboard` + `/admin` + containerized `mirror_maze` (`POST /decoy 200`).
+  - **Scenario catalog & tests** (`redteam/attack_scenarios/nextel_scenarios.json`, `backend/tests/test_health.py`): populated scenario catalog; `pytest -q backend/tests/test_health.py` passes **17/17**.
 
 ## Phase 5 — DONE (2026-07-29) — Forensic Telemetry & Threat Intelligence Dashboard
 

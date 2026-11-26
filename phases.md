@@ -112,7 +112,14 @@ Each phase lists: goal, deliverables, and exit criteria (how we know it's actual
 
 ---
 
-## Phase 6 — Empirical Validation & Adversarial Red-Teaming *(academic Phase VI)*
+## Phase 6 — Empirical Validation & Adversarial Red-Teaming *(academic Phase VI)* — ✅ DONE (2026-11-25)
+
+**All three steps complete — `docs/phase6_validation.md`.**
+- **Step 6.1 (PyRIT adversarial campaign):** `redteam/pyrit_campaign.py` against live `:8000` (`docs/pyrit_campaign_results.json`) — **59/60 (98.3%)** caught across 12 converters (`33` Guard, `26` Guardrail) with **0/6 (0.0%) benign FPR** (`0/60` reached production RAG) after adding `services/deobfuscator.py`.
+- **Step 6.2 (Container breakout audit):** `isolation_smoke_test.sh` **5/5 PASS** and `breakout_audit.sh` **13/13 PASS (`ZERO VERIFIED ESCAPES`)** (`docs/breakout_audit_results.json`).
+- **Step 6.3 (Load & overhead profiling):** `load_test.py --concurrency 10 --n 60` (`docs/load_test_results.json`) — sieve-only `p50 = 219.9 ms` (`6.9 req/s`), representing **0.7%** of end-to-end benign `p50` (`33,188.5 ms`).
+
+**Exit-criteria check — ALL MET:** documented, reproducible JSON + markdown validation artifacts saved in `docs/` ✅; 17/17 backend contract tests pass ✅; full-stack Docker Compose images built and booted end-to-end ✅.
 
 **Goal:** Prove the claims made in PRD.md §8 with evidence, not assertion.
 
