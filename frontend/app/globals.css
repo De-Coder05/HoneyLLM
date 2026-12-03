@@ -11,4 +11,71 @@ body {
   padding: 0;
   margin: 0;
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Custom subtle dark scrollbar for SOC panels */
+.soc-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.soc-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.soc-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+.soc-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* Cybersecurity backdrop trace animations */
+@keyframes cyber-dash {
+  to {
+    stroke-dashoffset: -120;
+  }
+}
+
+@keyframes cyber-scan {
+  0% {
+    transform: translateY(-20%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.35;
+  }
+  80% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translateY(120%);
+    opacity: 0;
+  }
+}
+
+.cyber-trace {
+  stroke-dasharray: 8 16;
+  animation: cyber-dash 5s linear infinite;
+}
+
+.cyber-trace-slow {
+  stroke-dasharray: 5 22;
+  animation: cyber-dash 9s linear infinite;
+}
+
+.cyber-scanline {
+  animation: cyber-scan 8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cyber-trace,
+  .cyber-trace-slow,
+  .cyber-scanline {
+    animation: none;
+  }
 }

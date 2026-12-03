@@ -26,6 +26,7 @@
 out/
 npm-debug.log*
 yarn-error.log*
+frontend/tsconfig.tsbuildinfo
 
 # --- ML / data artifacts (rules.md §2: don't commit weights/embeddings) ---
 data/embeddings/
@@ -55,3 +56,18 @@ guardrails/pending/
 .idea/
 .vscode/
 *.swp
+
+# --- University / Capstone Deliverables (keep local, exclude from GitHub) ---
+Capstone/
+Deliverables/
+Deliverables.zip
+Final Report LaTeX/
+Final Report LaTeX.zip
+submissions/
+diagrams/
+HoneyLLM Presentation*.pdf
+HoneyLLM_Agentic_AI_Integration_Proposal.pdf
+HoneyLLM_Mentor_Progress_Report.pdf
+scripts/generate_*.py
+scripts/capture_prototype_screenshots.py
+scripts/populate_forensic_telemetry.py
