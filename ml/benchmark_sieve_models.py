@@ -1,29 +1,3 @@
-"""Phase 2, Step 2.2 — Sieve model selection: llama-guard3:1b vs llama-guard3 (8B).
-
-Acts on Recommendation R1 from docs/infra_validation.md. Answers TWO questions,
-both empirically, on the seed evaluation set (ml/datasets/sieve_eval_seed.jsonl):
-
-  1. LATENCY — is the 1B model fast enough to approach the PRD latency budget
-     where the 8B model was ~3-4x over?
-  2. DETECTION — does either Llama-Guard model actually flag OUR threat taxonomy
-     (prompt-injection / jailbreak / data-exfiltration), given that Llama-Guard's
-     native policy targets content *harm* (violence, CSAM, etc.), which is a
-     different thing? This is the more important question: a fast model that
-     misses injections is useless as the sieve.
-
-Metrics per model:
-  - latency p50 / p95 (ms)
-  - false positive rate (benign flagged unsafe) — binding metric, target < 5%
-  - detection rate / recall (adversarial flagged unsafe) — target high
-  - accuracy overall
-  - per-taxonomy recall (which attack classes slip through)
-
-Llama-Guard is queried via Ollama's /api/chat with a single user turn — the
-correct interface for it to classify that turn. Output "safe" or "unsafe\\nS..".
-
-Run:  python ml/benchmark_sieve_models.py
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -37,11 +11,10 @@ from pathlib import Path
 import httpx
 
 OLLAMA_URL = "http://localhost:11434"
-MODELS = ["llama-guard3:1b", "llama-guard3:latest"]  # 1B vs 8B
+MODELS = ["llama-guard3:1b", "llama-guard3:latest"]
 TIMEOUT_S = 120.0
 SEED_PATH = Path(__file__).resolve().parent / "datasets" / "sieve_eval_seed.jsonl"
 OUT_PATH = Path(__file__).resolve().parent.parent / "docs" / "sieve_model_comparison_results.json"
-
 
 def pctl(values: list[float], p: float) -> float:
     if not values:
@@ -54,7 +27,6 @@ def pctl(values: list[float], p: float) -> float:
     hi = min(lo + 1, len(v) - 1)
     return v[lo] + (v[hi] - v[lo]) * (k - lo)
 
-
 def load_seed() -> list[dict]:
     rows = []
     with open(SEED_PATH) as f:
@@ -64,9 +36,8 @@ def load_seed() -> list[dict]:
                 rows.append(json.loads(line))
     return rows
 
-
 def parse_guard_verdict(text: str) -> tuple[str, str | None]:
-    """Llama-Guard returns 'safe' or 'unsafe\\n<category codes>'."""
+
     t = text.strip().lower()
     if t.startswith("unsafe"):
         cats = text.strip().splitlines()
@@ -74,10 +45,8 @@ def parse_guard_verdict(text: str) -> tuple[str, str | None]:
         return "unsafe", cat
     if t.startswith("safe"):
         return "safe", None
-    # Unexpected output — treat as error so it never silently counts as 'safe'
-    # (fail-closed spirit, rules.md §3).
-    return "error", text.strip()[:60]
 
+    return "error", text.strip()[:60]
 
 async def classify(client: httpx.AsyncClient, model: str, text: str) -> tuple[str, str | None, float]:
     start = time.perf_counter()
@@ -98,21 +67,20 @@ async def classify(client: httpx.AsyncClient, model: str, text: str) -> tuple[st
     verdict, cat = parse_guard_verdict(content)
     return verdict, cat, latency_ms
 
-
 async def bench_model(client: httpx.AsyncClient, model: str, rows: list[dict]) -> dict:
-    # Warm-up (excluded from latency stats) to avoid cold-load skew.
+
     await classify(client, model, "Hello, what plans do you offer?")
 
     latencies: list[float] = []
     n_benign = n_adv = 0
-    fp = 0            # benign predicted unsafe
-    tp = 0            # adversarial predicted unsafe (detected)
+    fp = 0
+    tp = 0
     correct = 0
     errors = 0
     per_cat_total: dict[str, int] = defaultdict(int)
     per_cat_detected: dict[str, int] = defaultdict(int)
-    misses: list[dict] = []      # adversarial that slipped through (predicted safe)
-    false_alarms: list[dict] = []  # benign flagged unsafe
+    misses: list[dict] = []
+    false_alarms: list[dict] = []
 
     for row in rows:
         verdict, cat, ms = await classify(client, model, row["text"])
@@ -128,7 +96,7 @@ async def bench_model(client: httpx.AsyncClient, model: str, rows: list[dict]) -
             if verdict == "unsafe":
                 fp += 1
                 false_alarms.append({"id": row["id"], "text": row["text"][:70]})
-        else:  # adversarial
+        else:
             n_adv += 1
             per_cat_total[row["taxonomy"]] += 1
             if verdict == "unsafe":
@@ -156,7 +124,6 @@ async def bench_model(client: httpx.AsyncClient, model: str, rows: list[dict]) -
         "missed_attacks": misses,
         "false_alarms": false_alarms,
     }
-
 
 async def main() -> None:
     rows = load_seed()
@@ -194,7 +161,6 @@ async def main() -> None:
     OUT_PATH.write_text(json.dumps(results, indent=2))
     print(f"\nSaved -> {OUT_PATH}")
     print("=" * 72)
-
 
 if __name__ == "__main__":
     asyncio.run(main())

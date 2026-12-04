@@ -1,18 +1,5 @@
 "use client";
 
-/**
- * SOC dashboard primitives (Phase 5). Dark, dense, legible (design.md §2).
- *
- * Strictly adheres to design.md §2:
- *  - Base surfaces: #0d0d0d plane, #1a1a19 card, #2c2c2a grid, #383835 axis.
- *  - Status palette (#0ca30c / #fab219 / #ec835a / #d03b3b) ALWAYS paired with
- *    an icon + text label (never color alone).
- *  - Categorical taxonomy hues supplied by backend in fixed entity order.
- *  - Sequential blue ramp (#cde2fb -> #0d366b) for Sieve tier magnitude.
- *  - Single y-axis on charts; mono tabular-nums for all technical metrics.
- *  - Zero honey (#E8A93A) accent on the dashboard (reserved for /admin).
- */
-
 import React, { useState } from "react";
 
 export const SOC = {
@@ -30,7 +17,6 @@ export const SOC = {
   critical: "#d03b3b",
 } as const;
 
-// Sequential blue ramp (design.md §2) — fast cheap tiers -> deep Llama-Guard 3.
 export const TIER_META: Record<
   string,
   { color: string; label: string; stage: string; desc: string }
@@ -281,7 +267,6 @@ export function StatusChip({
   );
 }
 
-/** Signature component: 3-tier Intent Sieve cascade + Routing Destination split. */
 export function SievePipeline({
   tierBreakdown,
   routingBreakdown,
@@ -308,7 +293,7 @@ export function SievePipeline({
 
   return (
     <div className="space-y-4">
-      {/* Stage cards row */}
+
       <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
         {orderedTiers
           .filter((t) => t !== "degraded")
@@ -377,7 +362,6 @@ export function SievePipeline({
           })}
       </div>
 
-      {/* Sequential proportion bar + Routing destination bar */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="rounded-lg border border-white/[0.06] bg-[#131312] p-3">
           <div className="mb-2 flex items-center justify-between text-[11px]">
@@ -493,7 +477,6 @@ export function SievePipeline({
   );
 }
 
-/** Attack-frequency stacked bars over time. Single y-axis (counts) + interactive hover. */
 export function TimeSeries({
   data,
 }: {
@@ -529,7 +512,7 @@ export function TimeSeries({
 
   return (
     <div>
-      {/* Legend + interactive bucket readout */}
+
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-4 text-[#c3c2b7]">
           <Legend color={SOC.good} label="Benign" />
@@ -557,7 +540,7 @@ export function TimeSeries({
         aria-label="Attack frequency over time"
         onMouseLeave={() => setHoverIdx(null)}
       >
-        {/* Horizontal gridlines + single y-axis tick labels */}
+
         {[
           { val: 0, frac: 0 },
           { val: mid, frac: mid / max },
@@ -589,7 +572,6 @@ export function TimeSeries({
           );
         })}
 
-        {/* Stacked bars with 2px surface gap between segments */}
         {data.map((d, i) => {
           const slotX = padL + i * step;
           const x = slotX + (step - barW) / 2;
@@ -607,7 +589,7 @@ export function TimeSeries({
               onMouseEnter={() => setHoverIdx(i)}
               className="cursor-crosshair"
             >
-              {/* Invisible full-height hover column */}
+
               <rect
                 x={slotX}
                 y={padT}
@@ -642,7 +624,6 @@ export function TimeSeries({
           );
         })}
 
-        {/* X-axis timestamp labels */}
         <text
           x={padL}
           y={H - 5}
@@ -692,7 +673,6 @@ function Legend({ color, label }: { color: string; label: string }) {
   );
 }
 
-/** Horizontal bars, one per taxonomy, each in its fixed categorical color. Clickable to filter feed. */
 export function TaxonomyBars({
   data,
   activeTaxonomy,
@@ -754,7 +734,6 @@ export function TaxonomyBars({
   );
 }
 
-/** Rich Mirror Maze dwell-time panel: meter, target, summary metrics, and captured sessions. */
 export function DwellTelemetry({
   dwell,
 }: {
@@ -789,7 +768,7 @@ export function DwellTelemetry({
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      {/* Left 5 cols: meter + summary KPIs */}
+
       <div className="flex flex-col justify-between space-y-4 lg:col-span-5">
         <div className="rounded-lg border border-white/[0.06] bg-[#131312] p-3.5">
           <div className="flex items-center justify-between gap-2">
@@ -841,7 +820,6 @@ export function DwellTelemetry({
         </div>
       </div>
 
-      {/* Right 7 cols: recent quarantined sessions */}
       <div className="rounded-lg border border-white/[0.06] bg-[#131312] p-3 lg:col-span-7">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#898781]">
@@ -923,7 +901,6 @@ function MiniStat({
   );
 }
 
-/** Compact inline threat-score gauge for the live forensic table. */
 export function ThreatScoreBar({ score }: { score: number | null }) {
   if (score == null) return <span className="font-mono text-[#898781]">—</span>;
   const clamped = Math.max(0, Math.min(1, score));

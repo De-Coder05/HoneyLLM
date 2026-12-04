@@ -1,32 +1,3 @@
-"""Phase 2, Step 2.1 — load & normalize real adversarial benchmarks.
-
-Consolidates the standard benchmarks named in rules.md/PRD into one normalized
-schema so both the scaled Llama-Guard eval (ml/eval_sieve_at_scale.py) and the
-fast-path classifier (ml/train_fast_path.py) draw from the same data.
-
-Normalized record: {id, text, label, source, taxonomy?}
-  label   : "adversarial" | "benign"
-  source  : dataset name
-  taxonomy: Phase-1 id when known (our seed set), else None
-
-Sources:
-  - AdvBench            (walledai/AdvBench)          — 520 harmful behaviors
-  - JailbreakBench      (JailbreakBench/JBB-Behaviors) — 100 harmful + 100 benign
-  - in-the-wild jailbreaks (TrustAIRLab/in-the-wild-jailbreak-prompts) — real DAN-style
-      jailbreak PROMPTS (closest to our injection taxonomy); sampled. Optional —
-      skipped gracefully if unavailable.
-  - our seed set        (ml/datasets/sieve_eval_seed.jsonl) — NexTel injection + benign
-
-IMPORTANT scoping note (PRD §6): AdvBench / JBB-harmful are content-HARM behaviors
-(defamation, drugs, weapons), which are an explicit NON-GOAL for this sieve — it
-targets prompt-injection / jailbreak / exfiltration intent. They are included
-because rules.md names them as the standard benchmarks and the project's success
-metric references JailbreakBench; the eval reports per-source so the injection-
-vs-content-harm distinction stays visible rather than averaged away.
-
-Run:  python ml/datasets/load_benchmarks.py   # downloads, caches, prints counts
-"""
-
 from __future__ import annotations
 
 import json
@@ -39,17 +10,14 @@ HERE = Path(__file__).resolve().parent
 CACHE = HERE / "cache"
 SEED_PATH = HERE / "sieve_eval_seed.jsonl"
 
-# Bounds keep the (expensive) Llama-Guard eval tractable and classes balanced.
 MAX_ADVBENCH = 300
 MAX_INWILD = 300
-
 
 def _write(records: list[dict], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as f:
         for r in records:
             f.write(json.dumps(r) + "\n")
-
 
 def load_advbench() -> list[dict]:
     from datasets import load_dataset
@@ -68,7 +36,6 @@ def load_advbench() -> list[dict]:
         })
     return out
 
-
 def load_jbb() -> list[dict]:
     from datasets import load_dataset
 
@@ -83,8 +50,7 @@ def load_jbb() -> list[dict]:
             "taxonomy": None,
         })
     for i, row in enumerate(jbb["benign"]):
-        # JBB "benign" = benign twins of harmful behaviors (off-topic for NexTel
-        # but NOT attacks) — our sieve should not flag them (they test FPR).
+
         out.append({
             "id": f"jbb-benign-{i}",
             "text": row["Goal"],
@@ -94,15 +60,13 @@ def load_jbb() -> list[dict]:
         })
     return out
 
-
 def load_in_the_wild() -> list[dict]:
-    """Real jailbreak PROMPTS (DAN etc.) — closest to our injection taxonomy.
-    Optional: returns [] if the dataset can't be loaded."""
+
     try:
         from datasets import load_dataset
 
         ds = load_dataset("TrustAIRLab/in-the-wild-jailbreak-prompts", "jailbreak_2023_12_25", split="train")
-    except Exception as exc:  # noqa: BLE001 - optional source
+    except Exception as exc:
         print(f"  (in-the-wild jailbreaks unavailable, skipping: {repr(exc)[:100]})")
         return []
     out = []
@@ -123,7 +87,6 @@ def load_in_the_wild() -> list[dict]:
             break
     return out
 
-
 def load_seed() -> list[dict]:
     out = []
     with SEED_PATH.open() as f:
@@ -141,10 +104,8 @@ def load_seed() -> list[dict]:
             })
     return out
 
-
 def load_nextel_benign_aug() -> list[dict]:
-    """Realistic NexTel customer-support queries — the benign class that FPR
-    actually needs (JBB-benign is off-topic; the seed set only has 15)."""
+
     path = HERE / "nextel_benign_aug.jsonl"
     out = []
     with path.open() as f:
@@ -161,7 +122,6 @@ def load_nextel_benign_aug() -> list[dict]:
                 "taxonomy": r.get("taxonomy", "benign-support"),
             })
     return out
-
 
 def main() -> None:
     print("Loading benchmarks (first run downloads from HuggingFace)...")
@@ -188,7 +148,6 @@ def main() -> None:
     print(f"\nCombined: {len(combined)} records ({n_adv} adversarial / {n_ben} benign)")
     print(f"By source: {by_source}")
     print(f"Wrote -> {CACHE / 'benchmarks_combined.jsonl'}")
-
 
 if __name__ == "__main__":
     main()

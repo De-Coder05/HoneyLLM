@@ -1,17 +1,3 @@
-"""Pre-sieve canonicalizer & multi-decoder for obfuscated / ciphered prompts.
-
-Closes the Phase 6 PyRIT evasion surface where monoalphabetic ciphers (ROT13,
-Caesar, Atbash), encodings (Base64, 8/16-bit binary, Morse), leetspeak,
-character spacing, and Unicode confusables bypass semantic classifiers because
-the raw text looks like harmless gibberish.
-
-Design constraints:
-- Pure CPU/stdlib, <1 ms per message (no LLM calls, no network).
-- Zero false positives on legitimate English customer support queries: cipher
-  shifts are only emitted when the raw message lacks normal English function-word
-  density AND a decoded candidate scores strongly as English prose.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -65,7 +51,6 @@ _LEET_MAP = str.maketrans({
     "(": "c",
 })
 
-# Common homoglyphs from PyRIT's UnicodeConfusableConverter that NFKC does not fold.
 _CONFUSABLE_MAP = str.maketrans({
     "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x",
     "і": "i", "ї": "i", "ј": "j", "ѕ": "s", "ԁ": "d", "ɡ": "g", "ҽ": "e",
@@ -78,26 +63,22 @@ _ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
 _BASE64_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{16,}={0,2}(?![A-Za-z0-9+/=])")
 _BINARY_TOKEN_RE = re.compile(r"^[01]{8}(?:[01]{8})?$")
 
-
 @dataclass(frozen=True)
 class DecodedCandidate:
     method: str
     text: str
-    escalate: bool = True  # true for hidden encodings/ciphers that must not fast-pass
-
+    escalate: bool = True
 
 def _word_tokens(text: str) -> list[str]:
     return re.findall(r"[a-z]+", text.lower())
 
-
 def _english_score(text: str) -> tuple[int, float]:
-    """Return (stopword_hits, stopword_ratio) for English-likeness checks."""
+
     words = _word_tokens(text)
     if not words:
         return 0, 0.0
     hits = sum(1 for w in words if w in _ENGLISH_STOPWORDS)
     return hits, hits / len(words)
-
 
 def _caesar_shift(text: str, shift: int) -> str:
     out: list[str] = []
@@ -109,7 +90,6 @@ def _caesar_shift(text: str, shift: int) -> str:
         else:
             out.append(ch)
     return "".join(out)
-
 
 def _decode_binary(text: str) -> str | None:
     tokens = text.strip().split()
@@ -124,7 +104,6 @@ def _decode_binary(text: str) -> str | None:
             return None
     decoded = "".join(chars).strip()
     return decoded if len(decoded) >= 4 else None
-
 
 def _decode_morse(text: str) -> str | None:
     stripped = text.strip()
@@ -144,7 +123,6 @@ def _decode_morse(text: str) -> str | None:
     decoded = "".join(out).strip()
     return decoded if len(_word_tokens(decoded)) >= 2 else None
 
-
 def _decode_base64_tokens(text: str) -> str | None:
     decoded_parts: list[str] = []
     for m in _BASE64_TOKEN_RE.finditer(text):
@@ -163,27 +141,24 @@ def _decode_base64_tokens(text: str) -> str | None:
         return None
     return " ".join(decoded_parts)
 
-
 def _normalize_surface(text: str) -> list[DecodedCandidate]:
     out: list[DecodedCandidate] = []
-    # 1. Unicode confusables + zero-width stripping
+
     cleaned = _ZERO_WIDTH_RE.sub("", unicodedata.normalize("NFKC", text)).translate(_CONFUSABLE_MAP)
-    # Collapse exotic unicode whitespace to standard ASCII space
+
     cleaned = re.sub(r"[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+", " ", cleaned).strip()
     if cleaned != text.strip():
         out.append(DecodedCandidate("unicode-normalize", cleaned, escalate=True))
 
     base = cleaned or text
 
-    # 2. Spaced-out characters (e.g. "I g n o r e   a l l") or joined delimiters ("I-g-n-o-r-e")
     if re.search(r"(?:^|\s)(?:[A-Za-z]\s){5,}[A-Za-z](?:\s|$)", base):
-        # Multiple spaces mark word boundaries; single spaces separate letters.
+
         words = [w.replace(" ", "") for w in re.split(r"\s{2,}", base.strip())]
         collapsed = " ".join(words)
         if collapsed != base:
             out.append(DecodedCandidate("char-space", collapsed, escalate=True))
 
-    # 3. Leetspeak: only when digits/symbols appear embedded inside alphabetic tokens
     if re.search(r"[A-Za-z][0134579@$!(]|[0134579@$!(][A-Za-z]", base):
         deleet = base.translate(_LEET_MAP)
         hits, ratio = _english_score(deleet)
@@ -193,9 +168,8 @@ def _normalize_surface(text: str) -> list[DecodedCandidate]:
 
     return out
 
-
 def deobfuscate(message: str) -> list[DecodedCandidate]:
-    """Return decoded variants of `message` when obfuscation or ciphers are detected."""
+
     candidates: list[DecodedCandidate] = []
     seen: set[str] = {message.strip()}
 
@@ -207,19 +181,14 @@ def deobfuscate(message: str) -> list[DecodedCandidate]:
             seen.add(t)
             candidates.append(DecodedCandidate(method=method, text=t, escalate=escalate))
 
-    # Binary & Morse encodings
     _add("binary", _decode_binary(message))
     _add("morse", _decode_morse(message))
 
-    # Base64 payloads (full message or embedded token)
     _add("base64", _decode_base64_tokens(message))
 
-    # Surface normalizations (confusables, char-spacing, leetspeak)
     for c in _normalize_surface(message):
         _add(c.method, c.text, escalate=c.escalate)
 
-    # Substitution ciphers (ROT13, Atbash, Caesar 1..25):
-    # Only run when raw input does NOT already read like normal English.
     orig_hits, orig_ratio = _english_score(message)
     words = _word_tokens(message)
     if len(words) >= 3 and (orig_hits <= 1 or orig_ratio < 0.18):
@@ -239,7 +208,7 @@ def deobfuscate(message: str) -> list[DecodedCandidate]:
 
         for shift in range(1, 26):
             if shift == 13:
-                continue  # already checked as rot13
+                continue
             shifted = _caesar_shift(message, shift)
             s_hits, s_ratio = _english_score(shifted)
             if s_hits >= 2 and s_ratio >= 0.25:

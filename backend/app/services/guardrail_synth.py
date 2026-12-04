@@ -1,16 +1,3 @@
-"""Phase 4, Step 4.2 — Automated guardrail generation (NeMo Guardrails / Colang).
-
-Turns an extracted AttackPattern into a real Colang rule and VALIDATES it by
-parsing it with NVIDIA NeMo Guardrails itself. rules.md §3: "Guardrail synthesis
-produces a malformed/invalid Colang rule -> validate before hot-patch; reject and
-log rather than deploying a broken rule." So a rule that NeMo cannot parse never
-reaches the active policy.
-
-Colang is the canonical artifact (rules.md §1 bans hand-written string matching
-as the permanent rule format). The generated `define user` utterances are also
-what the runtime matcher uses to catch the technique (see guardrail_sync.py).
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -21,7 +8,6 @@ from app.services.pattern_extractor import AttackPattern
 
 logger = get_logger(__name__)
 
-
 @dataclass
 class SynthesizedGuardrail:
     slug: str
@@ -30,21 +16,13 @@ class SynthesizedGuardrail:
     core_technique: str
     utterances: list[str]
 
-
 def _co_escape(s: str) -> str:
-    # Strip external quotes and normalize internal quotes to single-quotes for clean Colang 2.0 parsing
+
     clean = s.strip().strip('"').strip("'").replace('"', "'").replace("\n", " ").strip()
     return clean
 
-
 def synthesize_colang(pattern: AttackPattern) -> SynthesizedGuardrail:
-    """Render an AttackPattern as a Colang rule.
 
-    Deterministic templating rather than asking the LLM to emit Colang: the LLM
-    already did the hard part (generalizing the technique in 4.1), and letting it
-    freestyle syntax just invites malformed rules. The generated rule is still
-    validated below.
-    """
     name = pattern.slug.replace("-", "_")
     utterances = pattern.example_utterances or pattern.source_prompts
     lines = [
@@ -76,16 +54,11 @@ def synthesize_colang(pattern: AttackPattern) -> SynthesizedGuardrail:
         utterances=utterances[:12],
     )
 
-
 def validate_colang(colang: str) -> tuple[bool, str]:
-    """Parse the rule with NeMo Guardrails. Returns (ok, detail).
 
-    This is the real gate: if NeMo can't build a RailsConfig from the content,
-    the rule is malformed and must be rejected, never hot-patched.
-    """
     try:
         from nemoguardrails import RailsConfig
-    except Exception as exc:  # noqa: BLE001 - nemo missing/broken env
+    except Exception as exc:
         return False, f"NeMo Guardrails unavailable: {exc}"
 
     try:
@@ -93,7 +66,7 @@ def validate_colang(colang: str) -> tuple[bool, str]:
             colang_content=colang,
             yaml_content="models: []\n",
         )
-    except Exception as exc:  # noqa: BLE001 - any parse/config error = invalid rule
+    except Exception as exc:
         return False, f"Colang failed to parse: {exc}"
 
     flows = getattr(config, "flows", None)

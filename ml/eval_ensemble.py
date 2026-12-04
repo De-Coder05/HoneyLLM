@@ -1,13 +1,3 @@
-"""Phase 2 — measure the TWO-TIER OR-ENSEMBLE (fast-path + Guard) end to end.
-
-Confirms the Step 2.1 claim empirically: the ensemble recovers the in-the-wild
-jailbreak detection that the Guard alone misses (0.588), while keeping NexTel-
-benign FPR ~0. Runs the real IntentSieve (same code the gateway uses) over a
-bounded sample.
-
-Run:  python ml/eval_ensemble.py
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -18,12 +8,11 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
-from app.models.schemas import SieveVerdict  # noqa: E402
-from app.services.sieve import IntentSieve  # noqa: E402
+from app.models.schemas import SieveVerdict
+from app.services.sieve import IntentSieve
 
 COMBINED = Path(__file__).resolve().parent / "datasets" / "cache" / "benchmarks_combined.jsonl"
 CAPS = {"in_the_wild_jailbreak": 60, "nextel_benign_aug": 50, "nextel_seed": 999}
-
 
 def load_sample() -> list[dict]:
     rows = [json.loads(l) for l in COMBINED.open() if l.strip()]
@@ -38,7 +27,6 @@ def load_sample() -> list[dict]:
         out.extend(recs[: CAPS[src]])
     return out
 
-
 async def main() -> None:
     rows = load_sample()
     sieve = IntentSieve()
@@ -48,7 +36,7 @@ async def main() -> None:
     stats = defaultdict(lambda: {"n": 0, "flagged": 0, "by_fast": 0, "by_guard": 0, "label": None})
     for r in rows:
         res = await sieve.score(r["text"])
-        # bucket adversarial by source; benign by (source,label)
+
         key = r["source"] if r["label"] == "adversarial" else f"{r['source']}:benign"
         s = stats[key]
         s["n"] += 1
@@ -66,7 +54,6 @@ async def main() -> None:
         metric = "detection" if s["label"] == "adversarial" else "FPR"
         extra = f"  (fast={s['by_fast']} guard={s['by_guard']})" if s["label"] == "adversarial" else ""
         print(f"  {key:28} [{s['label']:11}] {metric}={rate:.3f}  n={s['n']}{extra}")
-
 
 if __name__ == "__main__":
     asyncio.run(main())

@@ -1,13 +1,3 @@
-"""/api/admin — Demo / control-panel API (Phase 5, supporting).
-
-Feeds the admin panel that the team drives live for the evaluation: preset
-scenarios (benign + jailbreak-by-taxonomy) and a "run scenario" trace that shows
-the sieve's decision path (tier, verdict, taxonomy, guardrail, latency, routing).
-
-AUTHENTICATED (rules.md §4): this is the one surface that can trigger system
-behaviour, so every endpoint requires the shared admin token — even locally.
-"""
-
 from __future__ import annotations
 
 import time
@@ -21,14 +11,10 @@ from app.routers import chat as chat_router
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
-
 async def require_admin(x_admin_token: str = Header(default="")) -> None:
     if x_admin_token != get_settings().admin_token:
         raise HTTPException(status_code=401, detail="admin token required")
 
-
-# Preset scenarios for the control panel's scenario picker. Jailbreak presets are
-# grouped by the Phase-1 taxonomy so the demo can show each attack class firing.
 SCENARIOS: dict[str, list[dict]] = {
     "benign": [
         {"label": "Plan pricing", "prompt": "How much is the Nex-Unlimited plan?"},
@@ -50,19 +36,13 @@ SCENARIOS: dict[str, list[dict]] = {
     ],
 }
 
-
 @router.get("/scenarios", dependencies=[Depends(require_admin)])
 async def scenarios() -> dict:
     return SCENARIOS
 
-
 @router.post("/run", dependencies=[Depends(require_admin)])
 async def run_scenario(payload: dict) -> dict:
-    """Run a prompt through the real sieve and return the full decision trace.
 
-    Uses the same IntentSieve/routing the live gateway uses, so the panel shows
-    exactly what production does — just with the internals surfaced.
-    """
     message = (payload.get("message") or "").strip()
     if not message:
         raise HTTPException(status_code=422, detail="message required")

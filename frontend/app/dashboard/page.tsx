@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Threat Intelligence Dashboard (Phase 5, Step 5.2). Dark SOC aesthetic
- * (design.md §2). Polls /overview + /events every second — the <1s refresh
- * target (PRD §8). Every number here is derived from the forensic log, so it is
- * reconcilable against the raw log (an exit criterion).
- */
-
 import React, { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -44,7 +37,6 @@ export default function DashboardPage() {
   const [live, setLive] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
-  // Interactive cross-filters for the Live Forensic Feed
   const [verdictFilter, setVerdictFilter] = useState<VerdictFilter>("all");
   const [taxonomyFilter, setTaxonomyFilter] = useState<string | null>(null);
   const [tierFilter, setTierFilter] = useState<string | null>(null);
@@ -94,7 +86,6 @@ export default function DashboardPage() {
   const prodCount = ov?.routing_breakdown?.production ?? 0;
   const mazeCount = ov?.routing_breakdown?.mirror_maze ?? 0;
 
-  // Overall system posture chip
   const posture = useMemo(() => {
     if (err) return { kind: "critical" as const, label: "Gateway offline" };
     if (!ov) return { kind: "muted" as const, label: "Connecting…" };
@@ -108,7 +99,6 @@ export default function DashboardPage() {
     return { kind: "good" as const, label: "Sieve nominal" };
   }, [err, ov, errorCount, totalReq, t?.attack_rate]);
 
-  // Filtered live events
   const filteredEvents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return events.filter((e) => {
@@ -148,14 +138,14 @@ export default function DashboardPage() {
 
   return (
     <main className="relative min-h-screen bg-[#0d0d0d] text-white">
-      {/* Subtle cool-slate ambient header wash (never honey amber — reserved for /admin) */}
+
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,rgba(57,135,229,0.08),transparent)]"
       />
 
       <div className="relative mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8">
-        {/* Top Command Header */}
+
         <header className="mb-6 flex flex-col gap-3 border-b border-white/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-[#1a1a19] font-mono text-xs font-semibold text-[#86b6ef]">
@@ -227,7 +217,6 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        {/* Primary KPI Row */}
         <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <StatTile
             label="Total Requests"
@@ -339,7 +328,6 @@ export default function DashboardPage() {
           />
         </div>
 
-        {/* Signature Telemetry Band: 3-Stage Intent Sieve & Deception Routing */}
         <div className="mb-5">
           <Card
             title="Intent Sieve Pipeline & Deception Routing"
@@ -366,7 +354,6 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        {/* Charts Row: Attack Frequency + Taxonomy Breakdown */}
         <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
           <Card
             title="Attack Frequency Over Time"
@@ -400,7 +387,6 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        {/* Mirror Maze Dwell Telemetry */}
         <div className="mb-5">
           <Card
             title="Mirror Maze Dwell Telemetry"
@@ -410,7 +396,6 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        {/* Live Forensic Event Feed */}
         <Card
           title="Live Forensic Event Feed"
           subtitle="Click any row to inspect full prompt preview, threat score, and guardrail match"
@@ -420,7 +405,7 @@ export default function DashboardPage() {
             </span>
           }
         >
-          {/* Filter & Search Toolbar */}
+
           <div className="mb-3.5 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
@@ -506,7 +491,6 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Forensic Table */}
           <div className="soc-scroll overflow-x-auto rounded-lg border border-white/[0.07] bg-[#131312]">
             <table className="w-full border-collapse text-left text-xs">
               <thead>

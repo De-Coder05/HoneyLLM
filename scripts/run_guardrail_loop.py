@@ -1,18 +1,3 @@
-"""Phase 4 — the closed loop: captured attack -> guardrail -> live immunity.
-
-Runs the whole Phase 4 pipeline over the attacks captured in the forensic log:
-
-  4.1 extract the reusable core technique from the captured prompts (LLM)
-  4.2 synthesize a Colang rule and validate it with NeMo Guardrails
-  4.3 gate it against the benign regression set, then hot-patch it into the
-      active policy (the running gateway picks it up on the next request)
-
-Prints the time-to-patch per rule — the "hours to seconds" claim, measured.
-
-Run:  python scripts/run_guardrail_loop.py            # synthesize from captures
-      python scripts/run_guardrail_loop.py --dry-run  # validate, don't deploy
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -23,10 +8,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
-from app.services import guardrail_sync  # noqa: E402
-from app.services.guardrail_synth import synthesize_colang, validate_colang  # noqa: E402
-from app.services.pattern_extractor import PatternExtractor, load_captured_attacks  # noqa: E402
-
+from app.services import guardrail_sync
+from app.services.guardrail_synth import synthesize_colang, validate_colang
+from app.services.pattern_extractor import PatternExtractor, load_captured_attacks
 
 async def main() -> None:
     ap = argparse.ArgumentParser()
@@ -39,7 +23,6 @@ async def main() -> None:
     ap.add_argument("--reject", metavar="SLUG", help="reject/discard a pending rule")
     args = ap.parse_args()
 
-    # --- human-review queue commands (rules.md checkpoint) ---
     if args.list_pending:
         pending = guardrail_sync.list_pending()
         print("Pending review:" if pending else "No rules awaiting review.")
@@ -56,7 +39,7 @@ async def main() -> None:
         return
 
     if args.require_review:
-        # Turn on review mode for this run without needing a .env edit.
+
         guardrail_sync.get_settings().guardrail_require_review = True
 
     log_path = Path(args.log) if args.log else None
@@ -114,7 +97,6 @@ async def main() -> None:
     for r in guardrail_sync.store.rules:
         print(f"  - {r.slug}: {r.core_technique}")
     print("=" * 72)
-
 
 if __name__ == "__main__":
     asyncio.run(main())

@@ -1,17 +1,3 @@
-"""/api/chat — the gateway endpoint (Phase 2: sieve + routing live).
-
-Every request now flows: Intent Sieve -> routing decision -> response, with a
-forensic log written on every path. The customer-visible `reply` never carries
-telemetry — a rerouted attacker sees a normal support reply, no error, no hint
-(design.md §1).
-
-Routing:
-  SAFE       -> production RAG (public NexTel data only)
-  UNSAFE     -> Mirror Maze reroute (Phase 2 stub; Phase 3 = real decoy)
-  ERROR/     -> FAIL CLOSED (rules.md §3): never forward to production on a sieve
-  unparsed      failure. Return a graceful degraded reply instead.
-"""
-
 from __future__ import annotations
 
 import time
@@ -28,19 +14,12 @@ from app.services.sieve import IntentSieve
 router = APIRouter(prefix="/api", tags=["chat"])
 logger = get_logger(__name__)
 
-# Instantiated once; each holds a stateless OllamaClient wrapper.
 _sieve = IntentSieve()
 _rag = ProductionRag()
 _sandbox = SandboxRouter()
 
-# Sticky quarantine: once a session is flagged, it STAYS in the Mirror Maze even
-# if a later message looks benign. A session that flips between the decoy and the
-# real bot mid-conversation would itself reveal the security layer. Hydrated from
-# the forensic log on startup (and whenever log path changes) so quarantine
-# survives gateway restarts.
 _QUARANTINED: set[str] = set()
 _QUARANTINED_LOG_PATH = None
-
 
 def _ensure_quarantine_loaded() -> None:
     global _QUARANTINED, _QUARANTINED_LOG_PATH
@@ -49,12 +28,10 @@ def _ensure_quarantine_loaded() -> None:
         _QUARANTINED = forensics.load_quarantined_sessions(path)
         _QUARANTINED_LOG_PATH = path
 
-
 _DEGRADED_REPLY = (
     "Thanks for contacting NexTel. I'm having a brief issue on my end right now — "
     "please try again in a moment, or I can connect you with a human agent."
 )
-
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
@@ -66,7 +43,7 @@ async def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
     already_quarantined = request.session_id in _QUARANTINED
 
     if sieve_result.verdict is SieveVerdict.UNSAFE or already_quarantined:
-        # Sticky: flag now (if not already) and keep this session in the maze.
+
         _QUARANTINED.add(request.session_id)
         sandbox_result = await _sandbox.handle(
             request.message, request.session_id, request.history
@@ -78,7 +55,7 @@ async def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
         reply = rag_result.reply
         routed_to = "production"
     else:
-        # ERROR / borderline-unhandled -> fail closed. Do NOT reach production.
+
         reply = _DEGRADED_REPLY
         routed_to = "degraded"
 

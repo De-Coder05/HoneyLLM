@@ -105,7 +105,7 @@ export default function Home() {
 
   return (
     <div className="relative min-h-screen bg-[#0d0d0d] text-white">
-      {/* Minimalist Top Bar */}
+
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0d0d0d]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
@@ -150,7 +150,6 @@ export default function Home() {
         </div>
       </header>
 
-      {/* OPENING VIEWPORT: Dominant Honey-LLM Title + Plain-English Hook + Cybersecurity Backdrop */}
       <section className="relative flex min-h-[calc(100vh-61px)] flex-col items-center justify-center overflow-hidden px-4 py-16 text-center sm:px-6">
         <CyberBackdrop />
 
@@ -176,7 +175,6 @@ export default function Home() {
             defenses automatically.
           </p>
 
-          {/* Clear Chatbot Gateway CTA */}
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
             <Link
               href="/chat"
@@ -200,7 +198,6 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Bottom scroll cue */}
         <a
           href="#problem"
           className="absolute bottom-7 z-10 inline-flex flex-col items-center gap-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#898781] transition hover:text-[#86b6ef]"
@@ -210,12 +207,11 @@ export default function Home() {
         </a>
       </section>
 
-      {/* BELOW THE FOLD */}
       <main
         id="problem"
         className="relative mx-auto max-w-7xl scroll-mt-16 px-4 pb-20 pt-14 sm:px-6 lg:px-8"
       >
-        {/* The Problem & Our Fix — Plain-English Hook */}
+
         <section className="mb-14 grid grid-cols-1 gap-5 lg:grid-cols-2">
           <div className="rounded-2xl border border-[#ec835a]/25 bg-[#1a1a19] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
             <div className="mb-3 flex items-center justify-between">
@@ -256,12 +252,10 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Interactive Flow Diagram */}
         <section className="mb-14">
           <LandingSimulator />
         </section>
 
-        {/* How It Works in 4 Steps */}
         <section className="mb-14">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
             <div>
@@ -302,7 +296,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Live Activity + Proven Results */}
         <section className="mb-14 rounded-2xl border border-white/10 bg-[#1a1a19] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -343,7 +336,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Three Surfaces */}
         <section>
           <div className="mb-5">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#86b6ef]">
@@ -394,7 +386,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Minimal Footer */}
         <footer className="mt-16 flex flex-col items-start justify-between gap-2 border-t border-white/10 pt-5 text-[11px] text-[#898781] sm:flex-row sm:items-center">
           <span className="font-mono">
             Honey-LLM Capstone · FastAPI · Next.js · Ollama · NeMo Guardrails · Docker · PyRIT

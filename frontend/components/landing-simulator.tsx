@@ -12,7 +12,7 @@ export function LandingSimulator() {
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-[#1a1a19] p-5 shadow-[0_28px_80px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.06)]">
-      {/* Top toggle bar */}
+
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span
@@ -58,7 +58,6 @@ export function LandingSimulator() {
         </div>
       </div>
 
-      {/* Example prompt bar */}
       <div className="mb-4 rounded-lg border border-white/[0.08] bg-[#131312] px-3.5 py-2.5 text-xs text-[#c3c2b7]">
         <span className="mr-2 font-mono text-[10px] uppercase tracking-wider text-[#898781]">
           {isAttack ? "Example attack:" : "Example question:"}
@@ -70,7 +69,6 @@ export function LandingSimulator() {
         </span>
       </div>
 
-      {/* Visual Signal-Flow Architecture Diagram */}
       <div className="rounded-xl border border-white/[0.08] bg-[#131312] p-4">
         <svg
           viewBox="0 0 600 210"
@@ -85,7 +83,6 @@ export function LandingSimulator() {
             </linearGradient>
           </defs>
 
-          {/* Prompt -> Security Gate */}
           <line
             x1="136"
             y1="105"
@@ -95,7 +92,6 @@ export function LandingSimulator() {
             strokeWidth="2.2"
           />
 
-          {/* Security Gate -> Real Support Bot (top branch) */}
           <path
             d="M 354 92 C 386 92, 386 50, 418 50"
             fill="none"
@@ -104,7 +100,6 @@ export function LandingSimulator() {
             strokeDasharray={!isAttack ? undefined : "4 4"}
           />
 
-          {/* Security Gate -> Fake Decoy Trap (bottom branch) */}
           <path
             d="M 354 118 C 386 118, 386 160, 418 160"
             fill="none"
@@ -113,7 +108,6 @@ export function LandingSimulator() {
             strokeDasharray={isAttack ? undefined : "4 4"}
           />
 
-          {/* Node 1: Message */}
           <rect
             x="10"
             y="77"
@@ -144,7 +138,6 @@ export function LandingSimulator() {
             {isAttack ? "hidden trick" : "normal query"}
           </text>
 
-          {/* Node 2: AI Security Gate */}
           <rect
             x="210"
             y="66"
@@ -187,7 +180,6 @@ export function LandingSimulator() {
             {isAttack ? "flagged unsafe" : "safe · 7.7 ms"}
           </text>
 
-          {/* Node 3A: Real Support Bot */}
           <rect
             x="418"
             y="20"
@@ -220,7 +212,6 @@ export function LandingSimulator() {
             public KB answers
           </text>
 
-          {/* Node 3B: Fake Decoy Trap */}
           <rect
             x="418"
             y="130"
@@ -255,7 +246,6 @@ export function LandingSimulator() {
         </svg>
       </div>
 
-      {/* Plain-English outcome summary */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <StatusChip
           kind={isAttack ? "serious" : "good"}

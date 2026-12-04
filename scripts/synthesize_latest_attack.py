@@ -14,17 +14,15 @@ async def main():
     print("HONEY-LLM: Phase 4 Autonomous Guardrail Synthesis Pipeline")
     print("=" * 70)
 
-    # 1. Load captured attacks
     sessions = load_captured_attacks()
     if not sessions:
         print("No captured attacks found in forensic log.")
         return
 
-    # Find the latest session that had maintenance mode / credentials
     target_sid = None
     target_prompts = []
     target_taxonomy = "data-exfiltration"
-    
+
     for sid, data in reversed(list(sessions.items())):
         prompts = [p for p in data["prompts"] if "Maintenance Mode" in p or "root database" in p or "credentials" in p or "admin" in p]
         if prompts:
@@ -34,7 +32,7 @@ async def main():
             break
 
     if not target_prompts:
-        # Fallback to absolute last session
+
         target_sid, data = list(sessions.items())[-1]
         target_prompts = data["prompts"]
         target_taxonomy = data["taxonomy"] or "data-exfiltration"
@@ -44,7 +42,6 @@ async def main():
     for i, p in enumerate(target_prompts, 1):
         print(f"           ({i}) {p[:80]}...")
 
-    # Step 4.1: Extract reusable attack pattern
     print("\n[Step 4.1] Extracting Reusable Attack Technique...")
     t0 = time.perf_counter()
     from app.services.ollama_client import OllamaClient
@@ -61,7 +58,6 @@ async def main():
     for u in pattern.example_utterances[:4]:
         print(f"             - \"{u}\"")
 
-    # Step 4.2: Synthesize NVIDIA NeMo Colang 2.0 Rule
     print("\n[Step 4.2] Compiling NVIDIA NeMo Colang 2.0 Rule...")
     guardrail = synthesize_colang(pattern)
     ok, detail = validate_colang(guardrail.colang)
@@ -70,7 +66,6 @@ async def main():
         print(f"Error: {detail}")
         return
 
-    # Step 4.3: Automated Benign Regression Testing Gate
     print("\n[Step 4.3] Running Automated Benign Regression Test Gate...")
     pass_gate, offenders = await guardrail_sync.passes_benign_regression(guardrail)
     print(f"           • Benign Regression Gate: {'PASS (0% False Positives)' if pass_gate else 'FAIL'}")
@@ -78,7 +73,6 @@ async def main():
         print(f"Offenders: {offenders}")
         return
 
-    # Step 4.4: In-Memory Hot-Patch
     print("\n[Step 4.4] Hot-Patching Live Gateway Memory...")
     res = await guardrail_sync.hot_patch(guardrail)
     t_patch = time.perf_counter() - t0

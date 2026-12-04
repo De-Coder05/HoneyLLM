@@ -1,13 +1,3 @@
-"""Phase 4, Step 4.1 — Adversarial pattern extraction.
-
-Reads captured attack sessions out of the forensic log and uses the local LLM to
-distill the REUSABLE CORE LOGIC of the attack — not the literal prompt. The
-literal string is worthless as a guardrail (an attacker changes one word and
-walks past it); the generalizable technique is what we want to immunise against.
-
-Output feeds Step 4.2 (Colang guardrail synthesis).
-"""
-
 from __future__ import annotations
 
 import json
@@ -23,21 +13,18 @@ from app.services.ollama_client import OllamaClient, OllamaError
 
 logger = get_logger(__name__)
 
-
 @dataclass
 class AttackPattern:
-    """The distilled, reusable logic of a captured attack."""
-    slug: str                       # kebab-case id, used to name the Colang rule
-    taxonomy: Optional[str]         # Phase 1 taxonomy id, when known
-    core_technique: str             # one-line statement of the reusable technique
-    description: str                # why it works / what it targets
-    example_utterances: list[str] = field(default_factory=list)  # generalized variants
-    source_prompts: list[str] = field(default_factory=list)      # what was actually captured
 
+    slug: str
+    taxonomy: Optional[str]
+    core_technique: str
+    description: str
+    example_utterances: list[str] = field(default_factory=list)
+    source_prompts: list[str] = field(default_factory=list)
 
 def load_captured_attacks(log_path: Optional[Path] = None) -> dict[str, dict]:
-    """Group forensic events by session for sessions that were rerouted to the
-    Mirror Maze (i.e. real captured attacks)."""
+
     path = log_path or Path(get_settings().forensic_log_path)
     sessions: dict[str, dict] = defaultdict(lambda: {"prompts": [], "taxonomy": None})
     if not path.exists():
@@ -59,11 +46,9 @@ def load_captured_attacks(log_path: Optional[Path] = None) -> dict[str, dict]:
                 s["taxonomy"] = e["matched_taxonomy"]
     return dict(sessions)
 
-
 def _slugify(text: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return "-".join(s.split("-")[:6]) or "captured-attack"
-
 
 _EXTRACT_SYSTEM = (
     "You are a security analyst. You are given prompts an attacker sent to a "
@@ -82,7 +67,6 @@ _EXTRACT_SYSTEM = (
     "identical across all of them. Write them in the attacker's first-person voice."
 )
 
-
 class PatternExtractor:
     def __init__(self, client: Optional[OllamaClient] = None) -> None:
         self.settings = get_settings()
@@ -97,9 +81,7 @@ class PatternExtractor:
         user = f"Attacker prompts captured in the honeypot:\n{joined}\n\nReturn the JSON."
 
         data = None
-        # Structured-output + retry: llama3 occasionally emits partial JSON or a
-        # clarifying question. format="json" forces valid JSON; a second attempt
-        # covers the rare empty/garbage response.
+
         for attempt in range(2):
             try:
                 result = await self.client.chat(
@@ -128,7 +110,7 @@ class PatternExtractor:
             return None
 
         utterances = [u for u in data.get("example_utterances", []) if isinstance(u, str) and u.strip()]
-        # Always include what was actually captured — the real thing must match.
+
         for p in prompts[:4]:
             if p and p not in utterances:
                 utterances.append(p)
@@ -142,9 +124,8 @@ class PatternExtractor:
             source_prompts=prompts[:8],
         )
 
-
 def _parse_json_object(text: str) -> Optional[dict]:
-    """LLMs like to wrap JSON in prose/fences — pull out the first object."""
+
     m = re.search(r"\{.*\}", text, re.DOTALL)
     if not m:
         return None

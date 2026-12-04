@@ -1,15 +1,3 @@
-"""Forensic logging — append-only JSONL of every sieve decision.
-
-rules.md §2: every rerouted session must be logged with enough metadata to feed
-the dashboard and the guardrail-synthesis pipeline. rules.md §3: a logging
-failure must NEVER block the chat path — so writes are best-effort and swallow
-their own errors (logged, not raised).
-
-Phase 2 writes here; Phase 5 builds the real store + dashboard on top. Both safe
-and unsafe decisions are recorded (not just attacks) so benign/attack ratios and
-false-positive review are possible later.
-"""
-
 from __future__ import annotations
 
 import json
@@ -23,15 +11,13 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
 
-
 def resolve_log_path(log_path: Optional[Path] = None) -> Path:
-    """Resolve relative forensic_log_path against backend/ so CWD never splits logs."""
+
     p = Path(log_path) if log_path is not None else Path(get_settings().forensic_log_path)
     return p if p.is_absolute() else (_BACKEND_DIR / p).resolve()
 
-
 def load_quarantined_sessions(log_path: Optional[Path] = None) -> set[str]:
-    """Hydrate sticky-quarantined session IDs from the append-only forensic log."""
+
     path = resolve_log_path(log_path)
     quarantined: set[str] = set()
     if not path.exists():
@@ -52,7 +38,6 @@ def load_quarantined_sessions(log_path: Optional[Path] = None) -> set[str]:
         logger.error("Failed reading quarantine state from %s: %s", path, exc)
     return quarantined
 
-
 def record_event(
     *,
     session_id: str,
@@ -68,12 +53,11 @@ def record_event(
     client_ip: Optional[str],
     matched_guardrail: Optional[str] = None,
 ) -> None:
-    """Append one event. Best-effort: never raises to the caller."""
+
     event: dict[str, Any] = {
         "ts": datetime.now(timezone.utc).isoformat(),
         "session_id": session_id,
-        # Store the prompt for guardrail synthesis (Phase 4) and review. This is
-        # synthetic-demo data; a real deployment would apply retention/PII rules.
+
         "message": message,
         "verdict": verdict,
         "threat_score": threat_score,
@@ -91,5 +75,5 @@ def record_event(
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(event) + "\n")
-    except OSError as exc:  # disk full, permissions, etc. — degrade observability only
+    except OSError as exc:
         logger.error("Forensic log write failed (non-blocking): %s", exc)

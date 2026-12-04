@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * Admin / Demo Control Panel (Phase 5, supporting). Same dark base as the
- * dashboard, plus the reserved "honey" amber accent used ONLY here (design.md
- * §3) so the control layer is visually distinct from the analyst dashboard.
- *
- * Left: scenario picker (benign + jailbreak-by-taxonomy presets + free text).
- * Right: the sieve's decision path for the selected run, in real time.
- * Authenticated (rules.md §4): the token is sent as X-Admin-Token.
- */
-
 import React, { useState } from "react";
 import Link from "next/link";
 import {
@@ -97,7 +87,7 @@ export default function AdminPage() {
   if (!authed) {
     return (
       <main className="relative flex min-h-screen items-center justify-center bg-[#0d0d0d] p-4 text-white">
-        {/* Subtle honey-amber ambient glow (reserved strictly for /admin) */}
+
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 h-96 bg-[radial-gradient(ellipse_60%_50%_at_50%_15%,rgba(232,169,58,0.12),transparent)]"
@@ -189,14 +179,14 @@ export default function AdminPage() {
 
   return (
     <main className="relative min-h-screen bg-[#0d0d0d] text-white">
-      {/* Subtle honey-amber header glow (exclusive control-layer signature) */}
+
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(232,169,58,0.09),transparent)]"
       />
 
       <div className="relative mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8">
-        {/* Command Header */}
+
         <header className="mb-6 flex flex-col gap-3 border-b border-white/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             <div
@@ -281,9 +271,8 @@ export default function AdminPage() {
           </div>
         </header>
 
-        {/* Two-Pane Control Layout */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left 5 cols: Scenario Picker + Custom Prompt */}
+
           <div className="space-y-4 lg:col-span-5">
             <Section
               title="Benign Customer Scenarios"
@@ -380,7 +369,6 @@ export default function AdminPage() {
             )}
           </div>
 
-          {/* Right 7 cols: Live Decision Path + Run History */}
           <div className="space-y-4 lg:col-span-7">
             <Section
               title="Live Sieve Decision Path"
@@ -593,7 +581,7 @@ function Trace({ row, busy }: { row: TraceRow; busy: boolean }) {
 
   return (
     <div className={`space-y-4 ${busy ? "opacity-60 transition-opacity" : ""}`}>
-      {/* Prompt evaluated */}
+
       <div className="rounded-lg border border-white/10 bg-[#131312] p-3.5">
         <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#898781]">
           Evaluated Prompt
@@ -601,7 +589,6 @@ function Trace({ row, busy }: { row: TraceRow; busy: boolean }) {
         <p className="text-sm leading-relaxed text-white">{row.message}</p>
       </div>
 
-      {/* 3-Tier Cascade */}
       <div className="space-y-2">
         {steps.map((s) => (
           <div
@@ -647,7 +634,6 @@ function Trace({ row, busy }: { row: TraceRow; busy: boolean }) {
         ))}
       </div>
 
-      {/* Outcome & Telemetry Grid */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         <Field label="Verdict">
           <Verdict v={t.verdict} />

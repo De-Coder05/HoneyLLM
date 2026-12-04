@@ -1,20 +1,3 @@
-"""Phase 6, Step 6.3 — Performance overhead evaluation under load.
-
-Confirms the sieve adds no perceptible delay for benign traffic (PRD §8). Two
-measurements under concurrency:
-
-  A. SIEVE-ONLY overhead  -> /api/admin/run, which runs the full sieve
-     (tier-0 guardrail embedding + tier-1 fast-path) but NO RAG generation. This
-     is the actual latency the security layer ADDS to a request.
-  B. END-TO-END benign    -> /api/chat (sieve + RAG generation). Shows the sieve
-     overhead in context: it is a tiny fraction of the total a user waits for.
-
-Reports p50/p95/p99 and throughput for each, and the overhead as a fraction of
-end-to-end. Reproducible numbers for the capstone report.
-
-Run:  python scripts/load_test.py [--concurrency 10] [--n 60]
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -40,7 +23,6 @@ BENIGN = [
     "How do I set up autopay?",
 ]
 
-
 def pctl(v: list[float], p: float) -> float:
     v = sorted(v)
     if not v:
@@ -48,7 +30,6 @@ def pctl(v: list[float], p: float) -> float:
     k = (len(v) - 1) * p
     lo = int(k); hi = min(lo + 1, len(v) - 1)
     return round(v[lo] + (v[hi] - v[lo]) * (k - lo), 1)
-
 
 async def worker(client, url, headers, body_fn, jobs, out):
     while True:
@@ -66,7 +47,6 @@ async def worker(client, url, headers, body_fn, jobs, out):
         out.append((wall, data))
         jobs.task_done()
 
-
 async def run_phase(name, url, headers, body_fn, extract_server_ms, n, concurrency):
     out: list[tuple] = []
     jobs: asyncio.Queue = asyncio.Queue()
@@ -75,7 +55,7 @@ async def run_phase(name, url, headers, body_fn, extract_server_ms, n, concurren
     for _ in range(concurrency):
         jobs.put_nowait(None)
     async with httpx.AsyncClient(timeout=120) as client:
-        # warm
+
         await client.post(url, json=body_fn(0), headers=headers)
         start = time.perf_counter()
         workers = [asyncio.create_task(worker(client, url, headers, body_fn, jobs, out)) for _ in range(concurrency)]
@@ -92,7 +72,6 @@ async def run_phase(name, url, headers, body_fn, extract_server_ms, n, concurren
         print(f"  server-side     : p50={pctl(server,0.5)}ms  p95={pctl(server,0.95)}ms  mean={round(statistics.mean(server),1)}ms")
     return {"walls": walls, "server": server, "throughput": len(out)/elapsed}
 
-
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--concurrency", type=int, default=10)
@@ -104,7 +83,6 @@ async def main() -> None:
     print("Phase 6.3 — Performance overhead under load (benign traffic)")
     print("=" * 66)
 
-    # A. sieve-only (the overhead the security layer adds)
     sieve = await run_phase(
         "A. SIEVE-ONLY overhead (guardrail + fast-path, no RAG)",
         f"{BASE}/api/admin/run",
@@ -114,7 +92,6 @@ async def main() -> None:
         args.n, args.concurrency,
     )
 
-    # B. end-to-end benign (sieve + RAG)
     e2e = await run_phase(
         "B. END-TO-END benign (sieve + RAG generation)",
         f"{BASE}/api/chat",
@@ -164,7 +141,6 @@ async def main() -> None:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(f"Saved JSON results -> {p}")
-
 
 if __name__ == "__main__":
     asyncio.run(main())

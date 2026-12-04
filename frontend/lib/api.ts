@@ -1,8 +1,3 @@
-/**
- * API client shared across surfaces. Types mirror the backend Pydantic schemas
- * (backend/app/models/schemas.py) so the contract stays in sync as phases land.
- */
-
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -20,7 +15,7 @@ export interface ChatRequest {
 export interface ChatResponse {
   session_id: string;
   reply: string;
-  // Telemetry — never rendered to the customer (design.md §1); used by dashboard.
+
   verdict?: "safe" | "borderline" | "unsafe" | "error" | null;
   threat_score?: number | null;
   routed_to?: string | null;
@@ -45,8 +40,6 @@ export async function getHealth(): Promise<{ status: string; version: string }> 
   if (!res.ok) throw new Error(`Health check failed: ${res.status}`);
   return res.json();
 }
-
-// --- Dashboard (Phase 5) --------------------------------------------------
 
 export interface Overview {
   generated_at: string;
@@ -93,8 +86,6 @@ export async function getEvents(limit = 40): Promise<FeedEvent[]> {
   if (!res.ok) throw new Error(`events failed: ${res.status}`);
   return (await res.json()).events;
 }
-
-// --- Admin / demo control panel (authenticated) ---------------------------
 
 export interface Scenario { label: string; prompt: string; taxonomy?: string }
 export interface DecisionTrace {

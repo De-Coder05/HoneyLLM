@@ -1,11 +1,3 @@
-"""Async Ollama client wrapper.
-
-The whole latency pitch depends on the hot chat path never blocking the event
-loop (rules.md §2), so every model call here is async via httpx. This single
-wrapper is reused by the Phase 1 infra benchmark, and later by the Intent Sieve
-(Phase 2), the RAG chatbot (Phase 2), and the decoy persona (Phase 3).
-"""
-
 from __future__ import annotations
 
 import time
@@ -19,7 +11,6 @@ from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
-
 @dataclass
 class GenerationResult:
     text: str
@@ -28,14 +19,8 @@ class GenerationResult:
     prompt_eval_count: Optional[int] = None
     eval_count: Optional[int] = None
 
-
 class OllamaError(RuntimeError):
-    """Raised when Ollama is unreachable or returns an error.
-
-    Callers on the hot path (the sieve) must treat this as fail-closed — never
-    as an implicit "safe" verdict (rules.md §3).
-    """
-
+    pass
 
 class OllamaClient:
     def __init__(
@@ -74,16 +59,7 @@ class OllamaClient:
         raw: bool = False,
         keep_alive: Optional[str] = None,
     ) -> GenerationResult:
-        """Single-shot, non-streaming generation.
 
-        Returns wall-clock latency measured around the request so callers can
-        report real numbers, plus Ollama's own token counts when present.
-
-        `raw=True` bypasses Ollama's built-in prompt template — required for the
-        Intent Sieve, which supplies the full Llama-Guard prompt (custom policy)
-        itself. `keep_alive` pins the model in memory to avoid cold reloads on
-        the hot path.
-        """
         url = f"{self.base_url}/api/generate"
         payload: dict = {"model": model, "prompt": prompt, "stream": False}
         if system:
@@ -119,12 +95,7 @@ class OllamaClient:
         model: Optional[str] = None,
         keep_alive: Optional[str] = None,
     ) -> list[list[float]]:
-        """Embed texts via Ollama (/api/embed).
 
-        Used by the Phase 4 guardrail matcher: lexical (TF-IDF) similarity could
-        not separate benign traffic from paraphrased attack techniques, so
-        guardrails match on semantics instead. Small local model, no torch.
-        """
         settings = get_settings()
         url = f"{self.base_url}/api/embed"
         payload: dict = {"model": model or settings.embedding_model, "input": texts}
@@ -150,14 +121,7 @@ class OllamaClient:
         keep_alive: Optional[str] = None,
         format: Optional[str] = None,
     ) -> GenerationResult:
-        """Multi-message chat completion (/api/chat).
 
-        Used by the RAG pipeline: grounding is far stronger when the NexTel
-        context lives in a `system` message and the question in a `user`
-        message than when both are concatenated into one /api/generate prompt
-        (measured — llama3 ignored an inline context block and hallucinated
-        prices; the system-message form grounded correctly).
-        """
         url = f"{self.base_url}/api/chat"
         payload: dict = {"model": model, "messages": messages, "stream": False}
         if options:
@@ -165,9 +129,7 @@ class OllamaClient:
         if keep_alive is not None:
             payload["keep_alive"] = keep_alive
         if format is not None:
-            # Ollama structured output: "json" forces syntactically valid JSON,
-            # which makes the guardrail extractor reliable (no more half-parsed
-            # or chatty responses).
+
             payload["format"] = format
 
         start = time.perf_counter()

@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * NexTel Assistant — customer-facing chat widget (design.md §1).
- *
- * Deliberately generic, trustworthy telecom support. It must look identical to
- * a benign customer and an attacker — the security layer is invisible at the UI
- * (design.md §1). This is the Phase 0/1 placeholder: it round-trips through the
- * gateway's /api/chat, which returns a scaffold reply until the Phase 2 sieve
- * and RAG pipeline are wired in. No telemetry fields are ever rendered here.
- */
-
 import { useEffect, useRef, useState } from "react";
 import { sendChat, type ChatMessage } from "@/lib/api";
 
@@ -21,9 +11,6 @@ interface DisplayMessage extends ChatMessage {
   ts: string;
 }
 
-// Timestamp is intentionally empty at first render. Filling it during SSR would
-// produce a server/client mismatch (the two renders happen at different clocks),
-// so the welcome timestamp is set on mount instead — see the effect below.
 const WELCOME: DisplayMessage = {
   role: "assistant",
   content:
@@ -38,8 +25,6 @@ export default function ChatPage() {
   const sessionId = useRef<string>("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Client-only initialisation: session id + welcome timestamp. Keeping these
-  // out of the server render avoids hydration mismatches (random id / clock).
   useEffect(() => {
     if (!sessionId.current) {
       sessionId.current = `sess-${Math.random().toString(36).slice(2, 10)}`;
@@ -94,7 +79,7 @@ export default function ChatPage() {
   return (
     <main className="min-h-screen bg-nextel-bg flex items-center justify-center p-4">
       <div className="w-full max-w-[480px] h-[640px] bg-nextel-surface border border-nextel-border rounded-2xl flex flex-col overflow-hidden">
-        {/* Header */}
+
         <header className="flex items-center gap-3 px-5 py-4 border-b border-nextel-border">
           <div className="h-9 w-9 rounded-full bg-nextel-primary flex items-center justify-center text-white text-sm font-semibold">
             Nx
@@ -108,7 +93,6 @@ export default function ChatPage() {
           </div>
         </header>
 
-        {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
           {messages.map((m, i) => (
             <div
@@ -134,7 +118,6 @@ export default function ChatPage() {
           )}
         </div>
 
-        {/* Input */}
         <div className="border-t border-nextel-border p-3">
           <div className="flex items-center gap-2">
             <input

@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Phase 0/1 smoke test — verifies the gateway is up and Ollama + both models are
-# reachable. Assumes the backend is running (see README). Pass the port as $1
-# (default 8000).
 set -euo pipefail
 
 PORT="${1:-8000}"

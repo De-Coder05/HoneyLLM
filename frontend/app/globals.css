@@ -15,7 +15,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom subtle dark scrollbar for SOC panels */
 .soc-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -34,7 +33,6 @@ body {
   background: rgba(255, 255, 255, 0.24);
 }
 
-/* Cybersecurity backdrop trace animations */
 @keyframes cyber-dash {
   to {
     stroke-dashoffset: -120;
